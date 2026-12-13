@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student Management App</title>
+    <style>
+      :root {
+        --bg: #f3f7ff;
+        --panel: #ffffff;
+        --primary: #2f6fed;
+        --primary-dark: #1f4fc7;
+        --accent: #e8f0ff;
+        --success: #1ea672;
+        --warning: #f5b942;
+        --danger: #ea5c5c;
+        --text: #1d2a39;
+        --muted: #5f7186;
+        --border: #dfe8f5;
+        --shadow: 0 16px 34px rgba(31, 79, 199, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        background: linear-gradient(135deg, #eef4ff, #f9fbff);
+        color: var(--text);
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 20px 48px;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 0 30px;
+        gap: 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--primary), #6ea3ff);
+        display: grid;
+        place-items: center;
+        color: white;
+        font-size: 1.3rem;
+        font-weight: bold;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.7rem, 3vw, 2.5rem);
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      button {
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      .primary-btn {
+        background: var(--primary);
+        color: white;
+        padding: 12px 18px;
+      }
+
+      .secondary-btn {
+        background: var(--accent);
+        color: var(--primary-dark);
+        padding: 10px 16px;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+
+      .stat-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: var(--shadow);
+      }
+
+      .stat-label {
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin-bottom: 12px;
+      }
+
+      .stat-value {
+        font-size: clamp(1.8rem, 2.4vw, 2.4rem);
+        font-weight: 700;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 22px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+      }
+
+      .form-panel {
+        padding: 22px;
+      }
+
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 1.2rem;
+      }
+
+      form {
+        display: grid;
+        gap: 14px;
+      }
+
+      label {
+        display: block;
+        font-size: 0.82rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      input, select {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 11px 12px;
+        font-size: 0.96rem;
+        background: #fbfdff;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .table-panel {
+        padding: 20px 18px 14px;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+
+      .search-box {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1;
+        min-width: 220px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0 12px;
+        background: #fbfdff;
+      }
+
+      .search-box input {
+        border: none;
+        background: transparent;
+        outline: none;
+      }
+
+      .filter-row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .chip {
+        background: var(--accent);
+        color: var(--primary-dark);
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        overflow: hidden;
+      }
+
+      th, td {
+        text-align: left;
+        padding: 14px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+      }
+
+      th {
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      tbody tr:hover {
+        background: #f8fbff;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 0.76rem;
+        font-weight: 700;
+      }
+
+      .status-active {
+        background: rgba(30, 166, 114, 0.12);
+        color: var(--success);
+      }
+
+      .status-warning {
+        background: rgba(245, 185, 66, 0.12);
+        color: #b98000;
+      }
+
+      .status-muted {
+        background: rgba(95, 113, 134, 0.1);
+        color: var(--muted);
+      }
+
+      .tiny-btn {
+        padding: 8px 9px;
+        border-radius: 9px;
+        font-size: 0.75rem;
+        margin-right: 6px;
+      }
+
+      .edit-btn {
+        background: #e9f3ff;
+        color: var(--primary-dark);
+      }
+
+      .delete-btn {
+        background: #ffe9ea;
+        color: #c53d49;
+      }
+
+      .attendance-btn {
+        background: #ebfff8;
+        color: var(--success);
+      }
+
+      .empty-state {
+        padding: 28px 16px;
+        text-align: center;
+        color: var(--muted);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .row {
+          grid-template-columns: 1fr;
+        }
+
+        .topbar {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <h1>Student Management</h1>
+        </div>
+        <div class="header-actions">
+          <button id="resetDataBtn" class="secondary-btn" type="button">Reset Demo</button>
+          <button id="exportBtn" class="secondary-btn" type="button">Export CSV</button>
+        </div>
+      </header>
+
+      <section class="stats">
+        <div class="stat-card">
+          <div class="stat-label">Total Students</div>
+          <div id="totalStudents" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Average Grade</div>
+          <div id="averageGrade" class="stat-value">0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Attendance</div>
+          <div id="attendanceRate" class="stat-value">0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Courses</div>
+          <div id="activeCourses" class="stat-value">0</div>
+        </div>
+      </section>
+
+      <main class="layout">
+        <aside class="panel form-panel">
+          <div class="panel-header">
+            <h2 id="formTitle">Add Student</h2>
+          </div>
+
+          <form id="studentForm">
+            <div>
+              <label for="studentName">Full name</label>
+              <input id="studentName" name="studentName" type="text" placeholder="Enter student name" required />
+            </div>
+
+            <div class="row">
+              <div>
+                <label for="studentAge">Age</label>
+                <input id="studentAge" name="studentAge" type="number" min="12" max="30" placeholder="Age" required />
+              </div>
+              <div>
+                <label for="studentGrade">Grade</label>
+                <input id="studentGrade" name="studentGrade" type="number" min="0" max="100" placeholder="Grade" required />
+              </div>
+            </div>
+
+            <div>
+              <label for="studentCourse">Course</label>
+              <select id="studentCourse" name="studentCourse" required>
+                <option value="">Select a course</option>
+                <option>Computer Science</option>
+                <option>Mathematics</option>
+                <option>Biology</option>
+                <option>Physics</option>
+                <option>English</option>
+                <option>Business</option>
+              </select>
+            </div>
+
+            <div class="row">
+              <div>
+                <label for="studentStatus">Status</label>
+                <select id="studentStatus" name="studentStatus">
+                  <option value="Active">Active</option>
+                  <option value="At Risk">At Risk</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+              <div>
+                <label for="attendance">Attendance %</label>
+                <input id="attendance" name="attendance" type="number" min="0" max="100" placeholder="Attendance" required />
+              </div>
+            </div>
+
+            <div>
+              <label for="studentEmail">Email</label>
+              <input id="studentEmail" name="studentEmail" type="email" placeholder="student@example.com" required />
+            </div>
+
+            <div class="row">
+              <button type="submit" class="primary-btn">Save Student</button>
+              <button type="button" id="cancelEditBtn" class="secondary-btn hidden">Cancel</button>
+            </div>
+          </form>
+        </aside>
+
+        <section class="panel table-panel">
+          <div class="panel-header">
+            <h2>Student Directory</h2>
+            <div class="chip" id="studentCountChip">0 records</div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-box">
+              <span>🔎</span>
+              <input id="searchInput" type="search" placeholder="Search by name or email" aria-label="Search students" />
+            </div>
+
+            <div class="filter-row">
+              <select id="courseFilter" aria-label="Filter by course">
+                <option value="all">All courses</option>
+              </select>
+              <select id="statusFilter" aria-label="Filter by status">
+                <option value="all">All statuses</option>
+                <option value="Active">Active</option>
+                <option value="At Risk">At Risk</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Course</th>
+                  <th>Grade</th>
+                  <th>Attendance</th>
+                  <th>Status</th>
+                  <th>Email</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const STORAGE_KEY = 'student-management-data';
+      const defaultStudents = [
+        { id: 1, name: 'Ava Johnson', age: 18, course: 'Computer Science', grade: 92, attendance: 96, status: 'Active', email: 'ava.johnson@school.edu' },
+        { id: 2, name: 'Liam Patel', age: 17, course: 'Mathematics', grade: 88, attendance: 90, status: 'Active', email: 'liam.patel@school.edu' },
+        { id: 3, name: 'Sophia Lee', age: 19, course: 'Biology', grade: 74, attendance: 81, status: 'At Risk', email: 'sophia.lee@school.edu' },
+        { id: 4, name: 'Noah Garcia', age: 16, course: 'Physics', grade: 95, attendance: 92, status: 'Active', email: 'noah.garcia@school.edu' },
+        { id: 5, name: 'Emma Davis', age: 20, course: 'Business', grade: 70, attendance: 75, status: 'Inactive', email: 'emma.davis@school.edu' }
+      ];
+
+      let students = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultStudents;
+      let editingId = null;
+
+      const studentForm = document.getElementById('studentForm');
+      const formTitle = document.getElementById('formTitle');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const studentTableBody = document.getElementById('studentTableBody');
+      const searchInput = document.getElementById('searchInput');
+      const courseFilter = document.getElementById('courseFilter');
+      const statusFilter = document.getElementById('statusFilter');
+      const exportBtn = document.getElementById('exportBtn');
+      const resetDataBtn = document.getElementById('resetDataBtn');
+
+      function saveStudents() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+      }
+
+      function getFilteredStudents() {
+        const query = searchInput.value.trim().toLowerCase();
+        const selectedCourse = courseFilter.value;
+        const selectedStatus = statusFilter.value;
+
+        return students.filter((student) => {
+          const matchesQuery = !query || student.name.toLowerCase().includes(query) || student.email.toLowerCase().includes(query);
+          const matchesCourse = selectedCourse === 'all' || student.course === selectedCourse;
+          const matchesStatus = selectedStatus === 'all' || student.status === selectedStatus;
+          return matchesQuery && matchesCourse && matchesStatus;
+        });
+      }
+
+      function updateStats() {
+        const total = students.length;
+        const averageGrade = total ? (students.reduce((sum, s) => sum + Number(s.grade), 0) / total).toFixed(1) : 0;
+        const attendanceRate = total ? (students.reduce((sum, s) => sum + Number(s.attendance), 0) / total).toFixed(1) : 0;
+        const activeCourses = new Set(students.map((s) => s.course)).size;
+
+        document.getElementById('totalStudents').textContent = total;
+        document.getElementById('averageGrade').textContent = `${averageGrade}%`;
+        document.getElementById('attendanceRate').textContent = `${attendanceRate}%`;
+        document.getElementById('activeCourses').textContent = activeCourses;
+        document.getElementById('studentCountChip').textContent = `${getFilteredStudents().length} records`;
+      }
+
+      function getStatusClass(status) {
+        if (status === 'Active') return 'status-active';
+        if (status === 'At Risk') return 'status-warning';
+        return 'status-muted';
+      }
+
+      function renderCourseOptions() {
+        const courses = [...new Set(students.map((student) => student.course))].sort();
+        const options = ['<option value="all">All courses</option>'];
+        courses.forEach((course) => {
+          options.push(`<option value="${course}">${course}</option>`);
+        });
+        courseFilter.innerHTML = options.join('');
+      }
+
+      function renderTable() {
+        const filteredStudents = getFilteredStudents();
+        updateStats();
+
+        if (!filteredStudents.length) {
+          studentTableBody.innerHTML = '<tr><td colspan="7" class="empty-state">No students match your filters.</td></tr>';
+          return;
+        }
+
+        studentTableBody.innerHTML = filteredStudents.map((student) => `
+          <tr>
+            <td><strong>${student.name}</strong><br><small>${student.age} yrs</small></td>
+            <td>${student.course}</td>
+            <td>${student.grade}%</td>
+            <td>${student.attendance}%</td>
+            <td><span class="badge ${getStatusClass(student.status)}">${student.status}</span></td>
+            <td>${student.email}</td>
+            <td>
+              <button class="tiny-btn attendance-btn" data-action="attendance" data-id="${student.id}" type="button">Mark Present</button>
+              <button class="tiny-btn edit-btn" data-action="edit" data-id="${student.id}" type="button">Edit</button>
+              <button class="tiny-btn delete-btn" data-action="delete" data-id="${student.id}" type="button">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function populateForm(student) {
+        document.getElementById('studentName').value = student.name;
+        document.getElementById('studentAge').value = student.age;
+        document.getElementById('studentGrade').value = student.grade;
+        document.getElementById('studentCourse').value = student.course;
+        document.getElementById('studentStatus').value = student.status;
+        document.getElementById('attendance').value = student.attendance;
+        document.getElementById('studentEmail').value = student.email;
+      }
+
+      function resetForm() {
+        studentForm.reset();
+        editingId = null;
+        formTitle.textContent = 'Add Student';
+        cancelEditBtn.classList.add('hidden');
+      }
+
+      studentForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        const studentData = {
+          name: document.getElementById('studentName').value.trim(),
+          age: Number(document.getElementById('studentAge').value),
+          grade: Number(document.getElementById('studentGrade').value),
+          course: document.getElementById('studentCourse').value,
+          status: document.getElementById('studentStatus').value,
+          attendance: Number(document.getElementById('attendance').value),
+          email: document.getElementById('studentEmail').value.trim()
+        };
+
+        if (!studentData.name || !studentData.course || !studentData.email) {
+          alert('Please complete all required fields.');
+          return;
+        }
+
+        if (editingId !== null) {
+          students = students.map((student) => student.id === editingId ? { ...student, ...studentData } : student);
+        } else {
+          const newStudent = {
+            id: Date.now(),
+            ...studentData
+          };
+          students.push(newStudent);
+        }
+
+        saveStudents();
+        renderCourseOptions();
+        renderTable();
+        resetForm();
+      });
+
+      studentTableBody.addEventListener('click', function (event) {
+        const target = event.target.closest('button');
+        if (!target) return;
+
+        const id = Number(target.dataset.id);
+        const action = target.dataset.action;
+        const student = students.find((entry) => entry.id === id);
+
+        if (!student) return;
+
+        if (action === 'delete') {
+          students = students.filter((entry) => entry.id !== id);
+          saveStudents();
+          if (editingId === id) resetForm();
+          renderCourseOptions();
+          renderTable();
+        }
+
+        if (action === 'edit') {
+          editingId = id;
+          formTitle.textContent = 'Edit Student';
+          cancelEditBtn.classList.remove('hidden');
+          populateForm(student);
+        }
+
+        if (action === 'attendance') {
+          students = students.map((entry) =>
+            entry.id === id ? { ...entry, attendance: Math.min(100, Number(entry.attendance) + 5), status: Number(entry.attendance) + 5 >= 85 ? 'Active' : 'At Risk' } : entry
+          );
+          saveStudents();
+          renderCourseOptions();
+          renderTable();
+        }
+      });
+
+      searchInput.addEventListener('input', renderTable);
+      courseFilter.addEventListener('change', renderTable);
+      statusFilter.addEventListener('change', renderTable);
+
+      cancelEditBtn.addEventListener('click', resetForm);
+
+      exportBtn.addEventListener('click', function () {
+        const headers = ['Name', 'Age', 'Course', 'Grade', 'Attendance', 'Status', 'Email'];
+        const csvRows = [headers.join(',')];
+
+        students.forEach((student) => {
+          const row = [
+            student.name,
+            student.age,
+            student.course,
+            student.grade,
+            student.attendance,
+            student.status,
+            student.email
+          ].map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',');
+          csvRows.push(row);
+        });
+
+        const csvContent = csvRows.join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'students.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      });
+
+      resetDataBtn.addEventListener('click', function () {
+        const confirmed = confirm('Reset all student data to the demo list?');
+        if (!confirmed) return;
+
+        students = JSON.parse(JSON.stringify(defaultStudents));
+        saveStudents();
+        renderCourseOptions();
+        renderTable();
+        resetForm();
+      });
+
+      renderCourseOptions();
+      renderTable();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Launchpad — Build, deploy, repeat</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --app-bg: light-dark(#f5f3fa, #100f19);
+    --surface: light-dark(rgba(255,255,255,.76), rgba(28,25,42,.74));
+    --surface-strong: light-dark(#ffffff, #1c192a);
+    --surface-soft: light-dark(rgba(245,242,252,.8), rgba(39,34,56,.64));
+    --border: light-dark(rgba(105,86,144,.17), rgba(190,169,235,.14));
+    --text: light-dark(#211a32, #f5f0ff);
+    --muted: light-dark(#817990, #a7a0ba);
+    --subtle: light-dark(#aaa3b8, #716982);
+    --purple: #a174ff;
+    --purple-deep: #7a45e8;
+    --orange: #ff8a3d;
+    --orange-soft: #ffb06e;
+    --green: #52d6a1;
+    --shadow: 0 24px 80px rgba(36, 18, 69, .14);
+    --radius-xl: 25px;
+    --radius-lg: 18px;
+    --radius-md: 13px;
+  }
+  * { box-sizing: border-box; }
+  html { min-height: 100%; background: var(--app-bg); }
+  body { margin: 0; min-height: 100vh; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--app-bg); }
+  button, input, textarea, select { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .app-shell { min-height: 100vh; width: 100%; border-radius: 0; background: var(--app-bg); position: relative; overflow: hidden; }
+  .ambient { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .ambient::before, .ambient::after { content: ""; position: absolute; width: 480px; height: 480px; border-radius: 50%; filter: blur(100px); opacity: .13; }
+  .ambient::before { top: -210px; right: 2%; background: var(--purple); }
+  .ambient::after { bottom: -280px; left: 12%; background: var(--orange); opacity: .09; }
+  .layout { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+  .sidebar { width: 252px; flex: 0 0 252px; border-right: 1px solid var(--border); background: light-dark(rgba(250,248,255,.72), rgba(18,16,29,.72)); backdrop-filter: blur(25px); padding: 26px 16px 18px; display: flex; flex-direction: column; transition: transform .25s ease; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px; margin-bottom: 34px; }
+  .brand-mark { width: 37px; height: 37px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--orange), #ff7c55 43%, var(--purple)); box-shadow: 0 8px 25px rgba(190,105,255,.22); }
+  .brand-mark svg { width: 22px; height: 22px; }
+  .brand-name { font-weight: 800; letter-spacing: -.055em; font-size: 19px; }
+  .brand-name span { color: var(--orange); }
+  .workspace-label { color: var(--subtle); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; padding: 0 12px; margin-bottom: 11px; }
+  .nav { display: flex; flex-direction: column; gap: 5px; }
+  .nav-btn { display: flex; width: 100%; align-items: center; gap: 12px; border: 1px solid transparent; color: var(--muted); padding: 11px 12px; border-radius: 12px; background: transparent; font-size: 13px; font-weight: 600; text-align: left; transition: .18s ease; }
+  .nav-btn svg { width: 17px; height: 17px; opacity: .9; }
+  .nav-btn:hover { background: var(--surface-soft); color: var(--text); }
+  .nav-btn.active { color: var(--text); border-color: var(--border); background: linear-gradient(110deg, light-dark(rgba(255,138,61,.1), rgba(255,138,61,.10)), light-dark(rgba(161,116,255,.09), rgba(161,116,255,.13))); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+  .nav-btn.active svg { color: var(--orange); }
+  .nav-count { margin-left: auto; font-size: 10px; padding: 3px 7px; border-radius: 7px; background: var(--surface-soft); color: var(--muted); }
+  .sidebar-spacer { flex: 1; min-height: 24px; }
+  .upgrade-card { position: relative; overflow: hidden; border: 1px solid rgba(161,116,255,.22); padding: 15px 14px; border-radius: 16px; background: linear-gradient(145deg, light-dark(rgba(255,240,225,.9), rgba(255,138,61,.12)), light-dark(rgba(239,229,255,.93), rgba(123,69,232,.17))); margin: 12px 2px 17px; }
+  .upgrade-card::after { content: "✦"; position: absolute; right: 13px; top: 10px; color: var(--orange); opacity: .85; font-size: 18px; }
+  .upgrade-title { font-size: 12px; font-weight: 750; margin: 0 20px 6px 0; }
+  .upgrade-copy { color: var(--muted); font-size: 10.5px; line-height: 1.55; margin-bottom: 12px; }
+  .upgrade-link { border: 0; padding: 0; background: none; color: var(--purple); font-size: 11px; font-weight: 750; }
+  .profile { display: flex; align-items: center; gap: 10px; padding: 10px 7px 0; border-top: 1px solid var(--border); }
+  .avatar { width: 33px; height: 33px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(140deg, #ffc58a, #bd8aff); color: #372044; font-size: 11px; font-weight: 900; }
+  .profile-info { min-width: 0; flex: 1; }
+  .profile-name { font-size: 11.5px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile-plan { color: var(--muted); font-size: 10px; margin-top: 3px; }
+  .icon-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--muted); transition: .18s ease; }
+  .icon-button:hover { color: var(--text); border-color: rgba(161,116,255,.35); transform: translateY(-1px); }
+  .icon-button svg { width: 16px; height: 16px; }
+  .main { min-width: 0; flex: 1; padding: 0 36px 44px; }
+  .topbar { min-height: 85px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 1px solid var(--border); }
+  .crumbs { color: var(--muted); display: flex; align-items: center; gap: 9px; font-size: 12px; }
+  .crumbs strong { color: var(--text); font-weight: 700; }
+  .topbar-actions { display: flex; align-items: center; gap: 9px; }
+  .search-wrap { width: 215px; position: relative; }
+  .search-wrap svg { width: 15px; height: 15px; color: var(--muted); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+  .search { width: 100%; padding: 10px 12px 10px 35px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 11px; }
+  .search::placeholder { color: var(--subtle); }
+  .shortcut { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 9px; color: var(--subtle); border: 1px solid var(--border); border-radius: 5px; padding: 2px 4px; pointer-events: none; }
+  .mobile-menu { display: none; }
+  .primary-btn { border: 0; border-radius: 11px; padding: 10px 14px; color: #21132b; background: linear-gradient(110deg, #ffb16f, #ff8a3d 50%, #ffa05b); box-shadow: 0 7px 20px rgba(255,138,61,.17); font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .18s ease, box-shadow .18s ease; white-space: nowrap; }
+  .primary-btn:hover { transform: translateY(-2px); box-shadow: 0 11px 26px rgba(255,138,61,.25); }
+  .primary-btn svg { width: 15px; height: 15px; }
+  .secondary-btn { border: 1px solid var(--border); border-radius: 11px; padding: 10px 13px; background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: .18s ease; white-space: nowrap; }
+  .secondary-btn:hover { border-color: rgba(161,116,255,.42); background: var(--surface-soft); transform: translateY(-1px); }
+  .secondary-btn svg { width: 15px; height: 15px; }
+  .content { max-width: 1290px; margin: 0 auto; }
+  .welcome { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 34px 0 24px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .13em; text-transform: uppercase; font-weight: 800; color: var(--purple); margin-bottom: 12px; }
+  .eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 11px rgba(255,138,61,.6); }
+  h1 { margin: 0; font-size: clamp(29px, 3vw, 40px); line-height: 1.14; letter-spacing: -.06em; font-weight: 800; }
+  .gradient-text { background: linear-gradient(95deg, var(--orange) 0%, #f59c68 35%, var(--purple) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .welcome-copy { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; max-width: 560px; }
+  .welcome-actions { display: flex; gap: 9px; align-items: center; padding-bottom: 2px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin: 0 0 30px; }
+  .stat-card { border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(18px); border-radius: 16px; min-height: 104px; padding: 17px 18px; position: relative; overflow: hidden; }
+  .stat-card::after { content: ""; position: absolute; height: 66px; width: 66px; border-radius: 50%; filter: blur(25px); opacity: .1; right: -16px; bottom: -29px; background: var(--purple); }
+  .stat-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 650; }
+  .stat-icon { width: 25px; height: 25px; border-radius: 8px; background: light-dark(rgba(161,116,255,.11), rgba(161,116,255,.13)); color: var(--purple); display: grid; place-items: center; }
+  .stat-icon.orange { background: light-dark(rgba(255,138,61,.13), rgba(255,138,61,.13)); color: var(--orange); }
+  .stat-icon.green { background: rgba(82,214,161,.1); color: var(--green); }
+  .stat-icon svg { width: 14px; height: 14px; }
+  .stat-number { margin-top: 13px; font-size: 25px; letter-spacing: -.05em; font-weight: 800; }
+  .stat-note { color: var(--subtle); font-size: 10px; margin-left: 7px; font-weight: 500; letter-spacing: 0; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 15px; }
+  .section-title { margin: 0; font-size: 15px; letter-spacing: -.03em; font-weight: 800; }
+  .section-subtitle { color: var(--muted); font-size: 10.5px; margin-top: 5px; }
+  .view-tools { display: flex; align-items: center; gap: 8px; }
+  .filter-select { border: 1px solid var(--border); border-radius: 10px; padding: 9px 29px 9px 10px; font-size: 10.5px; background: var(--surface); color: var(--text); }
+  .view-toggle { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; }
+  .view-toggle button { border: 0; border-radius: 7px; padding: 6px 7px; color: var(--muted); background: transparent; display: grid; place-items: center; }
+  .view-toggle button.selected { color: var(--text); background: var(--surface-soft); box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+  .view-toggle svg { width: 14px; height: 14px; }
+  .projects-area { min-height: 280px; }
+  .empty-state { position: relative; min-height: 328px; border: 1px dashed light-dark(rgba(145,124,181,.4), rgba(177,148,233,.28)); border-radius: 21px; overflow: hidden; background: linear-gradient(130deg, light-dark(rgba(255,255,255,.54), rgba(35,29,52,.45)), light-dark(rgba(250,244,255,.7), rgba(31,25,46,.45))); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px 20px; }
+  .empty-state::before, .empty-state::after { content: ""; position: absolute; pointer-events: none; width: 180px; height: 180px; border-radius: 50%; filter: blur(65px); opacity: .12; }
+  .empty-state::before { background: var(--purple); top: -80px; left: 17%; }
+  .empty-state::after { background: var(--orange); bottom: -90px; right: 14%; }
+  .empty-illustration { width: 83px; height: 83px; border-radius: 25px; border: 1px solid var(--border); background: linear-gradient(145deg, light-dark(rgba(255,255,255,.95), rgba(53,43,73,.9)), light-dark(rgba(250,235,255,.7), rgba(44,35,65,.8))); display: grid; place-items: center; box-shadow: 0 18px 45px rgba(103,64,174,.13), inset 0 1px rgba(255,255,255,.26); position: relative; margin-bottom: 20px; }
+  .empty-illustration svg { width: 38px; height: 38px; color: var(--purple); }
+  .float-chip { position: absolute; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--border); background: var(--surface-strong); border-radius: 8px; box-shadow: var(--shadow); }
+  .float-chip.one { top: -7px; right: -11px; color: var(--orange); }
+  .float-chip.two { bottom: -7px; left: -11px; color: var(--purple); }
+  .float-chip svg { width: 13px; height: 13px; }
+  .empty-title { font-size: 18px; letter-spacing: -.04em; font-weight: 800; margin: 0 0 8px; }
+  .empty-copy { max-width: 395px; font-size: 11.5px; line-height: 1.65; color: var(--muted); margin: 0 0 20px; }
+  .empty-actions { display: flex; align-items: center; gap: 9px; justify-content: center; flex-wrap: wrap; }
+  .empty-footnote { font-size: 9.5px; color: var(--subtle); margin-top: 17px; }
+  .project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+  .project-card { padding: 17px; border: 1px solid var(--border); border-radius: 17px; background: var(--surface); backdrop-filter: blur(16px); min-width: 0; transition: transform .18s ease, border-color .18s ease; }
+  .project-card:hover { transform: translateY(-3px); border-color: light-dark(rgba(161,116,255,.4), rgba(161,116,255,.38)); }
+  .project-top { display: flex; align-items: flex-start; gap: 11px; }
+  .project-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; background: linear-gradient(140deg, rgba(255,138,61,.18), rgba(161,116,255,.22)); border: 1px solid var(--border); color: var(--purple); }
+  .project-icon svg { width: 19px; height: 19px; }
+  .project-title-wrap { min-width: 0; flex: 1; }
+  .project-name { font-size: 12px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 2px 0 5px; }
+  .project-origin { font-size: 9.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dots-btn { border: 0; background: transparent; color: var(--muted); font-size: 19px; line-height: 1; padding: 0 4px; }
+  .project-description { color: var(--muted); font-size: 10.5px; line-height: 1.55; height: 33px; overflow: hidden; margin: 17px 0 14px; }
+  .project-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .pill { border-radius: 7px; padding: 5px 7px; font-size: 9px; font-weight: 750; display: inline-flex; align-items: center; gap: 5px; }
+  .pill.private { color: var(--purple); background: light-dark(rgba(161,116,255,.1), rgba(161,116,255,.14)); }
+  .pill.public { color: var(--green); background: rgba(82,214,161,.12); }
+  .pill.deployed { color: var(--orange); background: rgba(255,138,61,.12); }
+  .pill.draft { color: var(--muted); background: var(--surface-soft); }
+  .pill .mini-dot { width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
+  .project-footer { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .updated { color: var(--subtle); font-size: 9px; }
+  .small-action { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); padding: 7px 9px; color: var(--text); font-size: 9.5px; font-weight: 750; }
+  .small-action:hover { border-color: rgba(255,138,61,.5); }
+  .list-mode { display: flex; flex-direction: column; gap: 9px; }
+  .list-mode .project-card { display: flex; align-items: center; gap: 14px; padding: 12px 15px; }
+  .list-mode .project-top { min-width: 230px; flex: 1; }
+  .list-mode .project-description { flex: 1; height: auto; margin: 0; }
+  .list-mode .project-meta { min-width: 135px; }
+  .list-mode .project-footer { margin: 0; padding: 0; border: 0; min-width: 110px; justify-content: flex-end; }
+  .list-mode .dots-btn { display: none; }
+  .lower-grid { margin-top: 22px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+  .panel { border: 1px solid var(--border); border-radius: 17px; background: var(--surface); padding: 18px; min-width: 0; backdrop-filter: blur(16px); }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+  .panel-title { margin: 0; font-size: 12px; font-weight: 800; }
+  .panel-link { border: 0; background: none; color: var(--purple); font-size: 10px; font-weight: 750; }
+  .activity-empty { border: 1px dashed var(--border); border-radius: 12px; padding: 21px 15px; display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+  .activity-empty svg { width: 22px; height: 22px; color: var(--subtle); flex: 0 0 auto; }
+  .activity-list { display: flex; flex-direction: column; gap: 14px; }
+  .activity-row { display: flex; gap: 11px; align-items: flex-start; }
+  .activity-symbol { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 9px; background: var(--surface-soft); display: grid; place-items: center; color: var(--purple); }
+  .activity-symbol svg { width: 14px; height: 14px; }
+  .activity-text { min-width: 0; flex: 1; }
+  .activity-main { font-size: 10.5px; font-weight: 650; line-height: 1.5; }
+  .activity-time { font-size: 9px; color: var(--subtle); margin-top: 3px; }
+  .tips-list { display: flex; flex-direction: column; gap: 11px; }
+  .tip { display: flex; align-items: flex-start; gap: 11px; }
+  .tip-number { width: 25px; height: 25px; border-radius: 8px; display: grid; place-items: center; color: var(--orange); background: rgba(255,138,61,.12); font-size: 10px; font-weight: 850; flex: 0 0 auto; }
+  .tip strong { font-size: 10.5px; display: block; margin: 1px 0 4px; }
+  .tip p { font-size: 9.5px; color: var(--muted); margin: 0; line-height: 1.55; }
+  .status-footer { border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-top: 19px; margin-top: 25px; color: var(--subtle); font-size: 9.5px; }
+  .status-dot { width: 6px; height: 6px; background: var(--green); display: inline-block; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 7px rgba(82,214,161,.35); }
+  .status-right { display: flex; gap: 15px; align-items: center; }
+  .status-right button { border: 0; padding: 0; color: var(--muted); background: none; font-size: 9.5px; }
+  .status-right button:hover { color: var(--purple); }
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); background: var(--surface-strong); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 13px; padding: 12px 16px; font-size: 11px; font-weight: 650; opacity: 0; transform: translateY(12px); pointer-events: none; transition: .25s ease; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast svg { width: 17px; height: 17px; color: var(--green); }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(9,7,17,.57); backdrop-filter: blur(9px); }
+  .modal-backdrop.open { display: flex; animation: fadeIn .15s ease; }
+  .modal { width: min(100%, 510px); max-height: min(88vh, 780px); overflow-y: auto; border: 1px solid light-dark(rgba(255,255,255,.8), rgba(198,175,255,.22)); border-radius: 22px; padding: 24px; background: light-dark(rgba(255,255,255,.97), rgba(29,25,43,.97)); box-shadow: 0 28px 100px rgba(0,0,0,.3); animation: rise .2s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 21px; }
+  .modal-icon { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, rgba(255,138,61,.18), rgba(161,116,255,.2)); color: var(--purple); display: grid; place-items: center; margin-bottom: 13px; }
+  .modal-icon svg { width: 19px; height: 19px; }
+  .modal h2 { margin: 0; letter-spacing: -.04em; font-size: 20px; }
+  .modal-intro { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 8px 0 0; }
+  .close-btn { width: 29px; height: 29px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--muted); display: grid; place-items: center; font-size: 17px; }
+  .field { margin-bottom: 15px; }
+  .field label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text); font-size: 10.5px; font-weight: 750; margin-bottom: 7px; }
+  .field label span { color: var(--subtle); font-size: 9px; font-weight: 500; }
+  .field input, .field textarea, .field select { width: 100%; border: 1px solid var(--border); border-radius: 11px; padding: 11px 12px; color: var(--text); background: var(--surface-soft); font-size: 11px; transition: border-color .18s ease; }
+  .field input::placeholder, .field textarea::placeholder { color: var(--subtle); }
+  .field input:focus, .field textarea:focus, .field select:focus { border-color: rgba(161,116,255,.65); outline: 0; }
+  .field textarea { resize: vertical; min-height: 92px; line-height: 1.6; }
+  .field-note { color: var(--subtle); font-size: 9.5px; line-height: 1.55; margin-top: 7px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .visibility-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vis-option { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--border); border-radius: 11px; padding: 11px; background: var(--surface-soft); cursor: pointer; }
+  .vis-option:has(input:checked) { border-color: rgba(161,116,255,.65); background: light-dark(rgba(161,116,255,.07), rgba(161,116,255,.12)); }
+  .vis-option input { width: 13px; height: 13px; accent-color: var(--purple); margin: 2px 0 0; }
+  .vis-option strong { display: block; font-size: 10.5px; margin-bottom: 4px; }
+  .vis-option span { display: block; color: var(--muted); font-size: 9px; line-height: 1.4; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 7px; }
+  .modal-actions .primary-btn, .modal-actions .secondary-btn { min-width: 94px; }
+  .ai-sparkles { position: absolute; right: 24px; top: 30px; width: 90px; height: 90px; opacity: .28; pointer-events: none; }
+  .ai-prompt-box { position: relative; }
+  .prompt-examples { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 18px; }
+  .prompt-chip { border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: var(--surface); color: var(--muted); font-size: 9.5px; }
+  .prompt-chip:hover { color: var(--text); border-color: rgba(161,116,255,.45); }
+  .key-wrap { position: relative; }
+  .key-wrap input { padding-right: 68px; }
+  .toggle-key { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--purple); font-size: 9.5px; font-weight: 800; }
+  .notice { display: flex; gap: 9px; align-items: flex-start; padding: 12px; background: rgba(255,138,61,.08); border: 1px solid rgba(255,138,61,.18); border-radius: 11px; margin-bottom: 16px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+  .notice svg { color: var(--orange); width: 16px; height: 16px; flex: 0 0 auto; }
+  .hidden { display: none !important; }
+  .page-panel { border: 1px solid var(--border); background: var(--surface); border-radius: 18px; padding: 25px; min-height: 300px; }
+  .page-panel h2 { font-size: 17px; margin: 0 0 7px; letter-spacing: -.035em; }
+  .page-panel > p { margin: 0 0 20px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+  .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 0; border-top: 1px solid var(--border); }
+  .settings-row strong { display: block; font-size: 11.5px; margin-bottom: 5px; }
+  .settings-row p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+  .settings-row .secondary-btn { flex: 0 0 auto; }
+  .deploy-row { display: flex; align-items: center; gap: 13px; padding: 13px 0; border-top: 1px solid var(--border); }
+  .deploy-row:first-of-type { border-top: 0; }
+  .deploy-copy { min-width: 0; flex: 1; }
+  .deploy-copy strong { font-size: 11px; display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .deploy-copy small { font-size: 9.5px; color: var(--muted); display: block; margin-top: 4px; }
+  .analytics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+  .analytics-stat { padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+  .analytics-stat span { color: var(--muted); font-size: 10px; }
+  .analytics-stat strong { display: block; font-size: 23px; margin-top: 8px; }
+  @media (max-width: 1160px) {
+    .sidebar { width: 224px; flex-basis: 224px; }
+    .main { padding: 0 25px 36px; }
+    .project-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .list-mode .project-top { min-width: 180px; }
+  }
+  @media (max-width: 900px) {
+    .sidebar { position: fixed; z-index: 25; top: 0; bottom: 0; left: 0; transform: translateX(-105%); box-shadow: var(--shadow); }
+    .sidebar.open { transform: translateX(0); }
+    .main { padding: 0 22px 30px; }
+    .mobile-menu { display: grid; }
+    .welcome { align-items: flex-start; flex-direction: column; gap: 18px; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .lower-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .main { padding: 0 15px 24px; }
+    .topbar { min-height: 71px; gap: 10px; }
+    .crumbs { display: none; }
+    .topbar-actions { width: 100%; gap: 7px; }
+    .search-wrap { flex: 1; width: auto; }
+    .search { height: 36px; }
+    .topbar-actions > .icon-button { width: 34px; height: 34px; flex: 0 0 auto; }
+    .topbar-actions > .primary-btn { padding: 9px 10px; font-size: 10px; }
+    .topbar-actions > .primary-btn svg { display: none; }
+    .welcome { padding-top: 26px; }
+    h1 { font-size: 30px; }
+    .welcome-copy { font-size: 11.5px; }
+    .welcome-actions { width: 100%; }
+    .welcome-actions button { flex: 1; }
+    .stats-grid { gap: 9px; margin-bottom: 24px; }
+    .stat-card { min-height: 92px; padding: 13px; }
+    .stat-number { font-size: 22px; }
+    .stat-head { font-size: 10px; }
+    .section-head { align-items: flex-start; flex-direction: column; }
+    .view-tools { width: 100%; }
+    .filter-select { flex: 1; }
+    .project-grid { grid-template-columns: 1fr; }
+    .list-mode .project-card { align-items: flex-start; flex-wrap: wrap; }
+    .list-mode .project-top { min-width: calc(100% - 50px); }
+    .list-mode .project-description { flex-basis: 100%; order: 3; }
+    .list-mode .project-meta { order: 4; }
+    .list-mode .project-footer { order: 5; margin-left: auto; }
+    .empty-state { min-height: 340px; padding: 27px 14px; }
+    .empty-title { font-size: 17px; }
+    .empty-copy { font-size: 10.5px; }
+    .empty-actions { width: 100%; flex-direction: column; }
+    .empty-actions button { width: 100%; }
+    .status-footer { align-items: flex-start; flex-direction: column; }
+    .status-right { gap: 12px; }
+    .modal { padding: 19px; }
+    .form-row { grid-template-columns: 1fr; gap: 0; }
+    .visibility-options { grid-template-columns: 1fr; }
+    .analytics-grid { grid-template-columns: 1fr; }
+  }
+  .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 30px; position: relative; isolation: isolate; overflow: hidden; background: var(--app-bg); }
+  .auth-screen::before, .auth-screen::after { content: ""; position: absolute; z-index: -1; width: 390px; height: 390px; border-radius: 50%; filter: blur(100px); opacity: .15; pointer-events: none; }
+  .auth-screen::before { top: -180px; right: -70px; background: var(--purple); }
+  .auth-screen::after { bottom: -220px; left: -70px; background: var(--orange); }
+  .auth-layout { width: min(100%, 1050px); min-height: 610px; display: grid; grid-template-columns: 1.05fr .95fr; border: 1px solid var(--border); border-radius: 28px; overflow: hidden; background: var(--surface); backdrop-filter: blur(26px); box-shadow: var(--shadow); }
+  .auth-story { display: flex; flex-direction: column; justify-content: space-between; padding: 36px; position: relative; overflow: hidden; background: linear-gradient(145deg, light-dark(rgba(255,243,231,.94), rgba(255,138,61,.1)), light-dark(rgba(244,236,255,.94), rgba(113,70,178,.18))); border-right: 1px solid var(--border); }
+  .auth-story::after { content: ""; position: absolute; width: 260px; height: 260px; right: -100px; bottom: 70px; border: 1px solid light-dark(rgba(161,116,255,.15), rgba(190,160,255,.13)); border-radius: 50%; box-shadow: 0 0 0 28px light-dark(rgba(161,116,255,.035), rgba(190,160,255,.03)), 0 0 0 56px light-dark(rgba(161,116,255,.025), rgba(190,160,255,.025)); pointer-events: none; }
+  .auth-brand { display: flex; align-items: center; gap: 11px; }
+  .auth-story-copy { position: relative; z-index: 1; margin: 45px 0; }
+  .auth-kicker { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; color: var(--purple); font-size: 9px; font-weight: 850; letter-spacing: .16em; }
+  .auth-kicker span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 12px rgba(255,138,61,.55); }
+  .auth-story h1 { font-size: clamp(36px, 4.2vw, 53px); line-height: 1.07; letter-spacing: -.065em; }
+  .auth-story-copy p { max-width: 390px; margin: 18px 0 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+  .auth-feature-list { display: grid; gap: 9px; position: relative; z-index: 1; }
+  .auth-feature { display: flex; align-items: center; gap: 12px; padding: 12px 13px; border: 1px solid var(--border); border-radius: 13px; background: light-dark(rgba(255,255,255,.58), rgba(26,22,40,.54)); backdrop-filter: blur(12px); }
+  .auth-feature-icon { width: 31px; height: 31px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; color: var(--purple); background: var(--surface); }
+  .auth-feature-icon svg { width: 16px; height: 16px; }
+  .auth-feature strong { display: block; font-size: 11px; margin-bottom: 3px; }
+  .auth-feature small { display: block; color: var(--muted); font-size: 9.5px; }
+  .auth-story-footer { margin-top: 26px; color: var(--subtle); font-size: 9px; display: flex; align-items: center; gap: 7px; }
+  .auth-story-footer span { width: 6px; height: 6px; display: inline-block; border-radius: 50%; background: var(--green); }
+  .auth-card { display: flex; flex-direction: column; justify-content: center; padding: 38px clamp(25px, 4vw, 48px); min-width: 0; }
+  .auth-card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+  .auth-hello-icon { width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(255,138,61,.15), rgba(161,116,255,.18)); color: var(--purple); }
+  .auth-hello-icon svg { width: 21px; height: 21px; }
+  .auth-badge { font-size: 8px; font-weight: 850; letter-spacing: .1em; color: var(--purple); border: 1px solid rgba(161,116,255,.25); background: light-dark(rgba(161,116,255,.06), rgba(161,116,255,.1)); border-radius: 7px; padding: 7px 9px; }
+  .auth-card h2 { margin: 0; font-size: 27px; letter-spacing: -.055em; }
+  .auth-card-intro { margin: 9px 0 21px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+  .auth-mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 11px; margin-bottom: 21px; }
+  .auth-mode-switch button { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 8px; padding: 9px 10px; font-size: 10.5px; font-weight: 750; }
+  .auth-mode-switch button.active { color: var(--text); background: var(--surface-strong); border-color: var(--border); box-shadow: 0 2px 8px rgba(20,10,40,.05); }
+  .auth-card .field { margin-bottom: 14px; }
+  .auth-card .field label { font-size: 10px; }
+  .auth-card .field input { padding: 12px; font-size: 11px; }
+  .auth-submit { width: 100%; padding: 12px 15px; margin-top: 2px; }
+  .auth-notice { margin: 15px 0 0; font-size: 9.5px; }
+  .auth-bottom-note { margin-top: 19px; text-align: center; color: var(--subtle); font-size: 9px; line-height: 1.6; }
+  .auth-demo-btn { border: 0; background: transparent; color: var(--purple); font-size: 10px; font-weight: 800; padding: 12px 0 0; width: 100%; }
+  .auth-demo-btn:hover { color: var(--orange); }
+  .auth-locked { display: none !important; }
+  @media (max-width: 760px) {
+    .auth-screen { padding: 14px; }
+    .auth-layout { max-width: 470px; min-height: auto; grid-template-columns: 1fr; border-radius: 22px; }
+    .auth-story { display: none; }
+    .auth-card { padding: 28px 23px; }
+    .auth-card h2 { font-size: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="auth-screen" id="authScreen">
+  <div class="auth-layout">
+    <section class="auth-story" aria-label="Welcome to Launchpad">
+      <div class="auth-brand"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 7.3v9.4L12 21l7.5-4.3V7.3L12 3Z" stroke="white"/><path d="m8 13 3-6 2 10 3-6" stroke="white"/></svg></div><div class="brand-name">launch<span>pad</span></div></div>
+      <div class="auth-story-copy"><div class="auth-kicker"><span></span>YOUR CREATIVE WORKSPACE</div><h1>Ideas in.<br><span class="gradient-text">Live links out.</span></h1><p>Your build space for turning a spark into a project. Bring your repository, shape your idea with AI, and keep everything organized in one place.</p></div>
+      <div class="auth-feature-list">
+        <div class="auth-feature"><div class="auth-feature-icon">✦</div><div><strong>Build from a prompt</strong><small>Start with an idea and make it your own.</small></div></div>
+        <div class="auth-feature"><div class="auth-feature-icon">⌘</div><div><strong>Your code, your workflow</strong><small>Organize GitHub projects and drafts together.</small></div></div>
+        <div class="auth-feature"><div class="auth-feature-icon">↗</div><div><strong>Ready when you are</strong><small>Manage visibility and deployment steps.</small></div></div>
+      </div>
+      <div class="auth-story-footer"><span></span> Preview workspace · Orange meets violet</div>
+    </section>
+    <section class="auth-card" aria-label="Account sign in">
+      <div class="auth-card-top"><div class="auth-hello-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 14 9l6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/></svg></div><div class="auth-badge">FREE WORKSPACE</div></div>
+      <h2 id="authHeading">Welcome back.</h2>
+      <p class="auth-card-intro" id="authDescription">Sign in to pick up where your next big idea begins.</p>
+      <div class="auth-mode-switch" role="tablist" aria-label="Account options"><button type="button" class="active" id="authLoginTab" role="tab" aria-selected="true">Sign in</button><button type="button" id="authSignupTab" role="tab" aria-selected="false">Create account</button></div>
+      <form id="authForm">
+        <div class="field hidden" id="authNameField"><label for="authName">Your name</label><input id="authName" name="name" autocomplete="name" maxlength="60" placeholder="How should we call you?"></div>
+        <div class="field"><label for="authEmail">Email address</label><input id="authEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>
+        <div class="field"><label for="authPassword">Password <span id="authPasswordHint">Your account password</span></label><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="128" placeholder="Enter your password"></div>
+        <button class="primary-btn auth-submit" type="submit" id="authSubmitBtn">Sign in <span aria-hidden="true">↗</span></button>
+      </form>
+      <button class="auth-demo-btn" type="button" id="authDemoBtn">Explore a demo workspace →</button>
+      <div class="notice auth-notice"><span>ⓘ</span><div><strong>Prototype sign-in:</strong> credentials are only checked by this page's form. No account is created or verified, and sessions aren't saved. Production authentication needs a secure backend or identity provider.</div></div>
+      <div class="auth-bottom-note">By continuing, you agree to use Launchpad responsibly.<br>Keep your API keys private and out of client-side code.</div>
+    </section>
+  </div>
+</div>
+<div class="app-shell auth-locked" id="appRoot">
+  <div class="ambient" aria-hidden="true"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 7.3v9.4L12 21l7.5-4.3V7.3L12 3Z" stroke="white"/><path d="m8 13 3-6 2 10 3-6" stroke="white"/></svg></div>
+        <div class="brand-name">launch<span>pad</span></div>
+      </div>
+      <div class="workspace-label">Workspace</div>
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-btn active" data-page="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Projects <span class="nav-count" id="navProjectCount">0</span></button>
+        <button class="nav-btn" data-page="deployments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>Deployments</button>
+        <button class="nav-btn" data-page="analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/></svg>Analytics <span class="nav-count">Beta</span></button>
+      </nav>
+      <div class="workspace-label" style="margin-top:29px">Preferences</div>
+      <nav class="nav">
+        <button class="nav-btn" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" transform="translate(0 2) scale(.85)"/></svg>Settings</button>
+        <button class="nav-btn" id="helpBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.2-1.8 2.7M12 17h.01"/></svg>Help center</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="upgrade-card">
+        <div class="upgrade-title">Big ideas, zero limits.</div>
+        <div class="upgrade-copy">Connect your tools and bring every idea from prompt to production.</div>
+        <button class="upgrade-link" id="upgradeBtn">Explore capabilities ↗</button>
+      </div>
+      <div class="profile">
+        <div class="avatar">AG</div>
+        <div class="profile-info"><div class="profile-name">Your workspace</div><div class="profile-plan">Free plan · Personal</div></div>
+        <button class="icon-button" id="profileMenuBtn" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobileMenuBtn" aria-label="Open navigation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <div class="crumbs"><span>Workspace</span><span>／</span><strong id="breadcrumbCurrent">Projects</strong></div>
+        <div class="topbar-actions">
+          <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="searchInput" class="search" type="search" placeholder="Search projects..." aria-label="Search projects"><span class="shortcut">⌘ K</span></div>
+          <button class="icon-button" id="apiQuickBtn" title="API settings" aria-label="API settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 14a4 4 0 1 1 3.8-5.2L21 9v4h-3v3h-3v-3h-3.2A4 4 0 0 1 7 14Z"/><circle cx="7" cy="10" r="1"/></svg></button>
+          <button class="icon-button" id="notificationsBtn" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
+          <button class="primary-btn" id="topCreateBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+        </div>
+      </header>
+      <div class="content" id="mainContent">
+        <section class="welcome">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span>YOUR CREATIVE WORKSPACE</div>
+            <h1>Build something <span class="gradient-text">remarkable.</span></h1>
+            <p class="welcome-copy">Your ideas deserve to be live. Create with AI, bring in your GitHub code, and ship it to the world — all from one calm little corner of the internet.</p>
+          </div>
+          <div class="welcome-actions"><button class="secondary-btn" id="heroImportBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.72 1.15 1.72 1.15.99 1.71 2.59 1.22 3.22.93.1-.72.39-1.22.7-1.5-2.47-.28-5.06-1.24-5.06-5.5 0-1.22.44-2.22 1.15-3-.12-.29-.5-1.43.11-2.99 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.05-1.14 3.05-1.14.61 1.56.23 2.7.11 2.99.72.78 1.15 1.78 1.15 3.01 0 4.27-2.6 5.21-5.08 5.49.4.35.75 1.02.75 2.06v3.15c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>Import from GitHub</button><button class="primary-btn" id="heroAiBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>Build with AI</button></div>
+        </section>
+        <section class="stats-grid" aria-label="Workspace overview">
+          <div class="stat-card"><div class="stat-head"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>Total projects</div><div class="stat-number" id="statProjects">0 <span class="stat-note">in workspace</span></div></div>
+          <div class="stat-card"><div class="stat-head"><span class="stat-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 16v4h14v-4"/></svg></span>Deployments</div><div class="stat-number" id="statDeployments">0 <span class="stat-note">all time</span></div></div>
+          <div class="stat-card"><div class="stat-head"><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s8-4.5 8-11V5l-8-3-8 3v5c0 6.5 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span>Public projects</div><div class="stat-number" id="statPublic">0 <span class="stat-note">shared with world</span></div></div>
+          <div class="stat-card"><div class="stat-head"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></svg></span>AI creations</div><div class="stat-number" id="statAi">0 <span class="stat-note">made with AI</span></div></div>
+        </section>
+        <section id="projectsSection">
+          <div class="section-head">
+            <div><h2 class="section-title">Your projects <span id="projectSectionCount" style="color:var(--muted);font-weight:600">(0)</span></h2><div class="section-subtitle">Everything you're making, in one place.</div></div>
+            <div class="view-tools"><select class="filter-select" id="projectFilter" aria-label="Filter projects"><option value="all">All projects</option><option value="private">Private only</option><option value="public">Public only</option><option value="deployed">Deployed</option><option value="draft">Not deployed</option></select><div class="view-toggle" aria-label="View mode"><button id="gridViewBtn" class="selected" title="Grid view" aria-label="Grid view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button><button id="listViewBtn" title="List view" aria-label="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01" stroke-width="3"/></svg></button></div></div>
+          </div>
+          <div class="projects-area" id="projectsArea"></div>
+        </section>
+        <section class="lower-grid" id="lowerGrid">
+          <div class="panel"><div class="panel-head"><h3 class="panel-title">Recent activity</h3><button class="panel-link" id="activityViewBtn">View all ↗</button></div><div id="activityContent"><div class="activity-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Your timeline starts here. Create or import a project to see its updates, builds, and deployments.</div></div></div></div>
+          <div class="panel"><div class="panel-head"><h3 class="panel-title">A good place to start</h3><span style="font-size:9px;color:var(--orange);font-weight:800">QUICK TIPS ✦</span></div><div class="tips-list"><div class="tip"><div class="tip-number">01</div><div><strong>Start with a sentence</strong><p>Describe the site or tool you have in mind. AI can help turn a rough idea into a first draft.</p></div></div><div class="tip"><div class="tip-number">02</div><div><strong>Bring your own code</strong><p>Import a repository to keep building from where you left off.</p></div></div><div class="tip"><div class="tip-number">03</div><div><strong>Choose your audience</strong><p>Keep projects private while you're iterating, then switch to public when you're ready.</p></div></div></div></div>
+        </section>
+        <footer class="status-footer"><div><span class="status-dot"></span>All systems operational <span style="margin-left:10px">·</span> <span id="connectionStatus">Integrations not connected</span></div><div class="status-right"><button data-open-settings="api">API settings</button><button id="footerDocsBtn">Documentation</button><span>© 2026 Launchpad</span></div></footer>
+      </div>
+      <div class="content hidden" id="alternateContent"></div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg><span id="toastText">Done</span></div>
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal" id="modalContent"></div></div>
+<script>
+(function() {
+  const icons = {
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>',
+    github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.72 1.15 1.72 1.15.99 1.71 2.59 1.22 3.22.93.1-.72.39-1.22.7-1.5-2.47-.28-5.06-1.24-5.06-5.5 0-1.22.44-2.22 1.15-3-.12-.29-.5-1.43.11-2.99 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.05-1.14 3.05-1.14.61 1.56.23 2.7.11 2.99.72.78 1.15 1.78 1.15 3.01 0 4.27-2.6 5.21-5.08 5.49.4.35.75 1.02.75 2.06v3.15c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>',
+    code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>',
+    deploy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+  };
+  let projects = [];
+  let currentUser = null;
+  let authMode = 'login';
+  let activities = [];
+  let currentPage = 'projects';
+  let viewMode = 'grid';
+  let toastTimer;
+  let apiKeyValue = '';
+  let githubConnected = false;
+  const $ = id => document.getElementById(id);
+  function displayNameFromEmail(email) {
+    return email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase()).trim().slice(0, 50) || 'Builder';
+  }
+  function updateProfile() {
+    const name = currentUser ? currentUser.name : 'Your workspace';
+    const nameEl = document.querySelector('.profile-name');
+    const planEl = document.querySelector('.profile-plan');
+    const avatarEl = document.querySelector('.profile .avatar');
+    nameEl.textContent = name;
+    nameEl.title = currentUser ? currentUser.email : 'Your workspace';
+    planEl.textContent = currentUser ? 'Signed in · Demo session' : 'Free plan · Personal';
+    avatarEl.textContent = currentUser ? currentUser.name.split(/\s+/).filter(Boolean).map(part => part[0]).join('').slice(0, 2).toUpperCase() : 'LP';
+  }
+  function setAuthMode(mode) {
+    authMode = mode;
+    const signup = mode === 'signup';
+    $('authHeading').textContent = signup ? 'Create your space.' : 'Welcome back.';
+    $('authDescription').textContent = signup ? 'Set up a demo profile and give your next idea a home.' : 'Sign in to pick up where your next big idea begins.';
+    $('authSubmitBtn').innerHTML = (signup ? 'Create demo account' : 'Sign in') + ' <span aria-hidden="true">↗</span>';
+    $('authLoginTab').classList.toggle('active', !signup);
+    $('authSignupTab').classList.toggle('active', signup);
+    $('authLoginTab').setAttribute('aria-selected', String(!signup));
+    $('authSignupTab').setAttribute('aria-selected', String(signup));
+    $('authNameField').classList.toggle('hidden', !signup);
+    $('authName').required = signup;
+    $('authPassword').minLength = signup ? 8 : 1;
+    $('authPassword').autocomplete = signup ? 'new-password' : 'current-password';
+    $('authPassword').placeholder = signup ? 'At least 8 characters' : 'Enter your password';
+    $('authPasswordHint').textContent = signup ? 'At least 8 characters' : 'Your account password';
+  }
+  function showWorkspace(user) {
+    currentUser = user;
+    $('authScreen').classList.add('hidden');
+    $('appRoot').classList.remove('auth-locked');
+    updateProfile();
+    goPage('projects');
+  }
+  function signOut() {
+    closeModal();
+    currentUser = null;
+    projects = [];
+    activities = [];
+    apiKeyValue = '';
+    githubConnected = false;
+    $('searchInput').value = '';
+    $('projectFilter').value = 'all';
+    $('authForm').reset();
+    $('authEmail').value = '';
+    $('authPassword').value = '';
+    $('authName').value = '';
+    setAuthMode('login');
+    updateProfile();
+    updateIntegrationStatus();
+    renderActivity();
+    goPage('projects');
+    $('appRoot').classList.add('auth-locked');
+    $('authScreen').classList.remove('hidden');
+    $('authEmail').focus();
+  }
+  const slugify = value => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 42) || 'my-project';
+  const cap = value => value.charAt(0).toUpperCase() + value.slice(1);
+  const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  function notify(message) {
+    $('toastText').textContent = message;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2900);
+  }
+  function addActivity(title, detail) {
+    activities.unshift({title, detail, time: 'Just now'});
+    renderActivity();
+  }
+  function renderActivity() {
+    const el = $('activityContent');
+    if (!activities.length) {
+      el.innerHTML = '<div class="activity-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Your timeline starts here. Create or import a project to see its updates, builds, and deployments.</div></div>';
+      return;
+    }
+    el.innerHTML = '<div class="activity-list">' + activities.slice(0, 4).map(a => '<div class="activity-row"><div class="activity-symbol">'+icons.spark+'</div><div class="activity-text"><div class="activity-main">'+escapeHtml(a.title)+'</div><div class="activity-time">'+escapeHtml(a.detail)+' · '+escapeHtml(a.time)+'</div></div></div>').join('') + '</div>';
+  }
+  function refreshStats() {
+    $('statProjects').innerHTML = projects.length + ' <span class="stat-note">in workspace</span>';
+    $('statDeployments').innerHTML = projects.filter(p => p.deployed).length + ' <span class="stat-note">all time</span>';
+    $('statPublic').innerHTML = projects.filter(p => p.visibility === 'public').length + ' <span class="stat-note">shared with world</span>';
+    $('statAi').innerHTML = projects.filter(p => p.source === 'ai').length + ' <span class="stat-note">made with AI</span>';
+    $('navProjectCount').textContent = projects.length;
+    $('projectSectionCount').textContent = '(' + projects.length + ')';
+  }
+  function projectCard(p) {
+    const visibility = p.visibility === 'public' ? '<span class="pill public"><span class="mini-dot"></span>Public</span>' : '<span class="pill private">'+icons.lock+' Private</span>';
+    const deployStatus = p.deployed ? '<span class="pill deployed"><span class="mini-dot"></span>Deployed</span>' : '<span class="pill draft">Draft</span>';
+    const source = p.source === 'github' ? 'GitHub import' : p.source === 'ai' ? 'AI generated' : 'Created manually';
+    const actionText = p.deployed ? 'Deployment' : 'Deploy';
+    return '<article class="project-card" data-project-id="'+escapeHtml(p.id)+'"><div class="project-top"><div class="project-icon">'+(p.source==='github'?icons.github:p.source==='ai'?icons.spark:icons.code)+'</div><div class="project-title-wrap"><div class="project-name" title="'+escapeHtml(p.name)+'">'+escapeHtml(p.name)+'</div><div class="project-origin">'+escapeHtml(source)+(p.repo?' · '+escapeHtml(p.repo):'')+'</div></div><button class="dots-btn" data-project-menu="'+escapeHtml(p.id)+'" aria-label="Project actions">···</button></div><p class="project-description">'+escapeHtml(p.description || 'A fresh project, ready for your next idea.')+'</p><div class="project-meta">'+visibility+deployStatus+'</div><div class="project-footer"><span class="updated">Updated just now</span><button class="small-action" data-project-action="'+escapeHtml(p.id)+'">'+actionText+' ↗</button></div></article>';
+  }
+  function renderProjects() {
+    const area = $('projectsArea');
+    const q = $('searchInput').value.trim().toLowerCase();
+    const filter = $('projectFilter').value;
+    const list = projects.filter(p => {
+      const matchesText = !q || (p.name+' '+p.description+' '+(p.repo||'')).toLowerCase().includes(q);
+      const matchesFilter = filter==='all' || (filter==='deployed'&&p.deployed) || (filter==='draft'&&!p.deployed) || p.visibility===filter;
+      return matchesText && matchesFilter;
+    });
+    refreshStats();
+    if (projects.length === 0) {
+      area.innerHTML = '<div class="empty-state"><div class="empty-illustration"><span class="float-chip one">'+icons.spark+'</span><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="32" height="32" rx="8"/><path d="M8 17h32M18 8v9"/><circle cx="13" cy="12.5" r=".8" fill="currentColor"/><circle cx="16" cy="12.5" r=".8" fill="currentColor"/><path d="m19 27 5-5 5 5M24 22v11" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="float-chip two">'+icons.code+'</span></div><h3 class="empty-title">Your next big idea starts here.</h3><p class="empty-copy">This space is yours. Start from a prompt, import a GitHub repository, or create a project from scratch. Your projects will show up here when you are ready.</p><div class="empty-actions"><button class="primary-btn" id="emptyAiBtn">'+icons.spark+'Build with AI</button><button class="secondary-btn" id="emptyImportBtn">'+icons.github+'Import a repository</button><button class="secondary-btn" id="emptyCreateBtn">'+icons.code+'Create blank project</button></div><div class="empty-footnote">No projects yet · Nothing here until you add your first one</div></div>';
+      $('emptyAiBtn').addEventListener('click', openAiModal);
+      $('emptyImportBtn').addEventListener('click', openImportModal);
+      $('emptyCreateBtn').addEventListener('click', openCreateModal);
+      return;
+    }
+    if (!list.length) {
+      area.innerHTML = '<div class="activity-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><div>No projects match those filters. Try a different search or filter.</div></div>';
+      return;
+    }
+    area.innerHTML = '<div class="'+(viewMode==='list'?'list-mode':'project-grid')+'">'+list.map(projectCard).join('')+'</div>';
+    area.querySelectorAll('[data-project-action]').forEach(btn => btn.addEventListener('click', () => handleProjectAction(btn.dataset.projectAction)));
+    area.querySelectorAll('[data-project-menu]').forEach(btn => btn.addEventListener('click', () => openProjectMenu(btn.dataset.projectMenu)));
+  }
+  function updateIntegrationStatus() {
+    const parts = [];
+    if (githubConnected) parts.push('GitHub connected');
+    if (apiKeyValue) parts.push('OpenAI key added');
+    $('connectionStatus').textContent = parts.length ? parts.join(' · ') : 'Integrations not connected';
+  }
+  function openModal(html) {
+    $('modalContent').innerHTML = html;
+    $('modalBackdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    const firstInput = $('modalContent').querySelector('input:not([type=radio]), textarea, select');
+    if (firstInput) setTimeout(() => firstInput.focus(), 80);
+  }
+  function closeModal() { $('modalBackdrop').classList.remove('open'); document.body.style.overflow = ''; }
+  function modalHeader(icon, title, intro) {
+    return '<div class="modal-top"><div><div class="modal-icon">'+icon+'</div><h2 id="modalTitle">'+title+'</h2><p class="modal-intro">'+intro+'</p></div><button class="close-btn" id="closeModalBtn" aria-label="Close dialog">×</button></div>';
+  }
+  function hookClose() { const btn = $('closeModalBtn'); if (btn) btn.addEventListener('click', closeModal); }
+  function openCreateModal(defaults={}) {
+    openModal(modalHeader(icons.code, 'Create a project', 'A clean starting point for whatever you want to make.') + '<form id="createForm"><div class="field"><label for="createName">Project name</label><input id="createName" name="name" maxlength="60" required placeholder="e.g. Studio website" value="'+escapeHtml(defaults.name||'')+'"></div><div class="field"><label for="createDescription">What is it about? <span>Optional</span></label><textarea id="createDescription" name="description" maxlength="500" placeholder="A short note to future you...">'+escapeHtml(defaults.description||'')+'</textarea></div><div class="form-row"><div class="field"><label for="createType">Starter</label><select id="createType"><option value="blank">Blank project</option><option value="html">HTML, CSS & JavaScript</option><option value="webapp">Web app</option></select></div><div class="field"><label for="createVisibility">Visibility</label><select id="createVisibility"><option value="private">Private</option><option value="public">Public</option></select></div></div><div class="modal-actions"><button class="secondary-btn" type="button" id="cancelCreate">Cancel</button><button class="primary-btn" type="submit">Create project ↗</button></div></form>');
+    hookClose(); $('cancelCreate').addEventListener('click', closeModal);
+    $('createForm').addEventListener('submit', e => {
+      e.preventDefault(); const name = $('createName').value.trim(); if (!name) return;
+      const p = {id: makeId(), name, description: $('createDescription').value.trim() || 'A fresh project, ready for your next idea.', visibility: $('createVisibility').value, source:'manual', repo:'', deployed:false, deployUrl:'', kind:$('createType').value};
+      projects.unshift(p); addActivity('Created '+name, 'Project created'); closeModal(); goPage('projects'); renderProjects(); notify('Project created successfully');
+    });
+  }
+  function openImportModal() {
+    openModal(modalHeader(icons.github, 'Import from GitHub', 'Bring an existing repository into your workspace. Connect GitHub to sync code and branches.') + '<div class="notice">'+icons.github+'<div><strong>Preview mode:</strong> this interactive demo can validate a repository URL and create a mock project card, but it cannot access GitHub or clone files. Real imports need GitHub OAuth and a backend.</div></div><form id="importForm"><div class="field"><label for="repoUrl">Repository URL</label><input id="repoUrl" type="url" required placeholder="https://github.com/username/repository"><div class="field-note">Use a repository URL you own or have access to.</div></div><div class="field"><label for="importVisibility">Project visibility</label><select id="importVisibility"><option value="private">Private — only me</option><option value="public">Public — share with everyone</option></select></div><div class="modal-actions"><button class="secondary-btn" type="button" id="cancelImport">Cancel</button><button class="primary-btn" type="submit">Import repository ↗</button></div></form>');
+    hookClose(); $('cancelImport').addEventListener('click', closeModal);
+    $('importForm').addEventListener('submit', e => {
+      e.preventDefault(); const url = $('repoUrl').value.trim(); let parsed;
+      try { parsed = new URL(url); } catch (_) { notify('Enter a valid GitHub repository URL'); return; }
+      if (!['github.com','www.github.com'].includes(parsed.hostname.toLowerCase())) { notify('Use a github.com repository URL'); return; }
+      const path = parsed.pathname.split('/').filter(Boolean); if (path.length < 2) { notify('Add both owner and repository to the URL'); return; }
+      const owner = path[0], repo = path[1].replace(/\.git$/,'');
+      const p = {id:makeId(), name:repo, description:'Imported repository from '+owner+'. Connect GitHub in a live installation to sync files, branches, and commits.', visibility:$('importVisibility').value, source:'github', repo:owner+'/'+repo, deployed:false, deployUrl:'', kind:'repository'};
+      projects.unshift(p); githubConnected = true; updateIntegrationStatus(); addActivity('Imported '+repo, 'GitHub repository · '+owner); closeModal(); goPage('projects'); renderProjects(); notify('Repository added to your workspace (demo)');
+    });
+  }
+  function openAiModal() {
+    if (!apiKeyValue) {
+      openModal(modalHeader(icons.spark, 'Build with AI', 'Turn a plain-English idea into a first project draft.') + '<div class="notice">'+icons.spark+'<div>To connect a real OpenAI model, add your API key in Settings. This preview can show the workflow, but it does not send prompts to OpenAI.</div></div><form id="aiForm"><div class="field"><label for="aiPrompt">What do you want to build?</label><textarea id="aiPrompt" required maxlength="1200" placeholder="Build a clean personal portfolio with a project gallery, contact form, and a little motion..."></textarea></div><div class="prompt-examples"><button class="prompt-chip" type="button" data-prompt="A modern portfolio website with project cards and a contact form">Portfolio site</button><button class="prompt-chip" type="button" data-prompt="A habit tracker with streaks, weekly charts, and a calm dashboard">Habit tracker</button><button class="prompt-chip" type="button" data-prompt="A SaaS landing page with pricing, testimonials, and a waitlist signup">SaaS landing page</button></div><div class="form-row"><div class="field"><label for="aiName">Project name</label><input id="aiName" placeholder="Auto from your idea"></div><div class="field"><label for="aiVisibility">Visibility</label><select id="aiVisibility"><option value="private">Private</option><option value="public">Public</option></select></div></div><div class="modal-actions"><button class="secondary-btn" type="button" id="aiSettingsBtn">Add API key</button><button class="primary-btn" type="submit">Generate draft ✦</button></div></form>');
+      hookClose(); $('aiSettingsBtn').addEventListener('click', openApiSettings);
+      $('modalContent').querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('aiPrompt').value = b.dataset.prompt; $('aiName').value = ''; $('aiPrompt').focus(); }));
+      $('aiForm').addEventListener('submit', e => { e.preventDefault(); createAiProject(); });
+    } else {
+      openModal(modalHeader(icons.spark, 'Build with AI', 'Describe what you want, choose a visibility, and create a starter project.') + '<div class="notice">'+icons.spark+'<div>Demo environment: the prompt is used to create a local project placeholder. A production app should call OpenAI from a secure server route, not directly from browser code.</div></div><form id="aiForm"><div class="field"><label for="aiPrompt">Your idea</label><textarea id="aiPrompt" required maxlength="1200" placeholder="Describe your app, audience, features, and visual style..."></textarea></div><div class="prompt-examples"><button class="prompt-chip" type="button" data-prompt="A modern portfolio website with project cards and a contact form">Portfolio site</button><button class="prompt-chip" type="button" data-prompt="A habit tracker with streaks, weekly charts, and a calm dashboard">Habit tracker</button><button class="prompt-chip" type="button" data-prompt="A SaaS landing page with pricing, testimonials, and a waitlist signup">SaaS landing page</button></div><div class="form-row"><div class="field"><label for="aiName">Project name <span>Optional</span></label><input id="aiName" maxlength="60" placeholder="Auto from your idea"></div><div class="field"><label for="aiVisibility">Visibility</label><select id="aiVisibility"><option value="private">Private</option><option value="public">Public</option></select></div></div><div class="modal-actions"><button class="secondary-btn" type="button" id="aiSettingsBtn">API settings</button><button class="primary-btn" type="submit">Generate draft ✦</button></div></form>');
+      hookClose(); $('aiSettingsBtn').addEventListener('click', openApiSettings); $('modalContent').querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('aiPrompt').value=b.dataset.prompt; })); $('aiForm').addEventListener('submit', e => {e.preventDefault(); createAiProject();});
+    }
+  }
+  function createAiProject() {
+    const prompt = $('aiPrompt').value.trim(); if (!prompt) return;
+    let name = $('aiName').value.trim();
+    if (!name) { const words = prompt.replace(/[.,!?]/g,'').split(/\s+/).filter(Boolean).slice(0,4); name = cap(words.join(' ')); if (name.length > 34) name = name.slice(0,31)+'...'; }
+    const p = {id:makeId(), name, description:prompt, visibility:$('aiVisibility').value, source:'ai', repo:'', deployed:false, deployUrl:'', kind:'ai'};
+    projects.unshift(p); addActivity('Created AI project: '+name, 'Prompt submitted · local demo'); closeModal(); goPage('projects'); renderProjects(); notify(apiKeyValue ? 'AI project draft created (demo)' : 'Draft created · add an API key to use OpenAI');
+  }
+  function openApiSettings() {
+    openModal(modalHeader('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 14a4 4 0 1 1 3.8-5.2L21 9v4h-3v3h-3v-3h-3.2A4 4 0 0 1 7 14Z"/><circle cx="7" cy="10" r="1"/></svg>', 'Connect your tools', 'Set up integrations that power your actual projects.') + '<form id="settingsForm"><div class="field"><label for="openAiKey">OpenAI API key <span>Never share it in public code</span></label><div class="key-wrap"><input id="openAiKey" type="password" autocomplete="off" placeholder="sk-..." value="'+escapeHtml(apiKeyValue)+'"><button type="button" class="toggle-key" id="toggleKeyBtn">Show</button></div><div class="field-note">For this preview, the key remains in temporary page memory only; it is not sent to a service or saved. In production, store secrets on a secure server and use environment variables.</div></div><div class="notice">'+icons.spark+'<div>Do not expose production API keys in client-side JavaScript. A live version should use a backend API route, authentication, rate limits, and usage controls.</div></div><div class="settings-row"><div><strong>GitHub</strong><p id="githubSettingsStatus">'+(githubConnected?'Connected for this demo':'Connect a repository provider to import and sync code.')+'</p></div><button type="button" class="secondary-btn" id="connectGithubBtn">'+(githubConnected?'Connected ✓':'Connect GitHub')+'</button></div><div class="modal-actions"><button class="secondary-btn" type="button" id="cancelSettings">Close</button><button class="primary-btn" type="submit">Save settings</button></div></form>');
+    hookClose(); $('cancelSettings').addEventListener('click', closeModal);
+    $('toggleKeyBtn').addEventListener('click', () => { const input=$('openAiKey'); const visible=input.type==='text'; input.type=visible?'password':'text'; $('toggleKeyBtn').textContent=visible?'Show':'Hide'; });
+    $('connectGithubBtn').addEventListener('click', () => { closeModal(); openImportModal(); });
+    $('settingsForm').addEventListener('submit', e => { e.preventDefault(); apiKeyValue = $('openAiKey').value.trim(); updateIntegrationStatus(); closeModal(); notify(apiKeyValue ? 'API key added to this demo session' : 'API key cleared'); });
+  }
+  function makeId() { return 'p_'+Math.random().toString(36).slice(2,10); }
+  function openProjectMenu(id) {
+    const p = projects.find(x=>x.id===id); if (!p) return;
+    const visNext = p.visibility==='public'?'private':'public';
+    openModal(modalHeader(icons.code, escapeHtml(p.name), 'Manage project visibility and deployment actions.') + '<div class="settings-row"><div><strong>Project visibility</strong><p>'+(p.visibility==='public'?'Anyone can view this project.':'Only you can view this project in the intended live app.')+'</p></div><button class="secondary-btn" id="toggleProjectVisibility">Make '+cap(visNext)+'</button></div><div class="settings-row"><div><strong>Deployment</strong><p>'+(p.deployed?'This project has a demo deployment state.':'Ship this project to create a deployment record.')+'</p></div><button class="secondary-btn" id="menuDeploy">'+(p.deployed?'View status':'Deploy now')+'</button></div><div class="settings-row"><div><strong>Delete project</strong><p>Remove this project from the local preview.</p></div><button class="secondary-btn" style="color:#f07878" id="deleteProjectBtn">Delete</button></div><div class="modal-actions"><button class="secondary-btn" id="cancelProjectMenu">Close</button></div>');
+    hookClose(); $('cancelProjectMenu').addEventListener('click',closeModal);
+    $('toggleProjectVisibility').addEventListener('click', () => { p.visibility=visNext; addActivity('Visibility changed: '+p.name, 'Now '+visNext); closeModal(); renderProjects(); notify('Project is now '+visNext); });
+    $('menuDeploy').addEventListener('click', () => { closeModal(); deployProject(id); });
+    $('deleteProjectBtn').addEventListener('click', () => { projects=projects.filter(x=>x.id!==id); addActivity('Deleted '+p.name, 'Removed from this preview'); closeModal(); renderProjects(); notify('Project removed'); });
+  }
+  function handleProjectAction(id) {
+    const p = projects.find(x=>x.id===id); if (!p) return;
+    if (!p.deployed) { deployProject(id); return; }
+    openModal(modalHeader(icons.deploy, 'Deployment preview', 'This is a locally generated demo address, not a live website.') + '<div class="field"><label>Preview link <span>Not publicly deployed</span></label><input readonly value="launchpad.local/p/'+escapeHtml(slugify(p.name))+'" id="deployLinkInput"><div class="field-note">A real deployment requires a hosting provider integration and a build pipeline.</div></div><div class="modal-actions"><button class="secondary-btn" id="closeDeployModal">Close</button><button class="primary-btn" id="copyDemoLink">Copy demo link</button></div>');
+    hookClose(); $('closeDeployModal').addEventListener('click',closeModal); $('copyDemoLink').addEventListener('click', () => { copyText('launchpad.local/p/'+slugify(p.name)); notify('Demo link copied'); });
+  }
+  function deployProject(id) {
+    const p=projects.find(x=>x.id===id); if (!p) return;
+    if (!p.deployed) { p.deployed=true; p.deployUrl='launchpad.local/p/'+slugify(p.name); addActivity('Deployed '+p.name, 'Demo deployment created'); }
+    renderProjects(); goPage('projects');
+    openModal(modalHeader(icons.deploy, 'You’re ready to ship.', 'A deployment record was created in this interactive preview.') + '<div class="notice">'+icons.deploy+'<div>This is a simulation only. No files were built or uploaded, and the address below is not a live public website.</div></div><div class="field"><label>Demo deployment address</label><input readonly id="deployLinkInput" value="'+escapeHtml(p.deployUrl)+'"><div class="field-note">When connected to a hosting provider, this step would run a build, attach a domain, and publish your project.</div></div><div class="modal-actions"><button class="secondary-btn" id="closeDeployModal">Close</button><button class="primary-btn" id="copyDemoLink">Copy demo link</button></div>');
+    hookClose(); $('closeDeployModal').addEventListener('click',closeModal); $('copyDemoLink').addEventListener('click', () => { copyText(p.deployUrl); notify('Demo link copied'); });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text)); else fallbackCopy(text);
+  }
+  function fallbackCopy(text) { const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(e) {} ta.remove(); }
+  function goPage(page) {
+    currentPage=page;
+    document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+    $('breadcrumbCurrent').textContent = cap(page);
+    $('mainContent').classList.toggle('hidden', page!=='projects'); $('alternateContent').classList.toggle('hidden', page==='projects');
+    $('sidebar').classList.remove('open');
+    if (page==='projects') { renderProjects(); return; }
+    renderAlternatePage(page);
+  }
+  function renderAlternatePage(page) {
+    const alt=$('alternateContent');
+    if(page==='settings') {
+      alt.innerHTML='<div class="welcome"><div><div class="eyebrow"><span class="eyebrow-dot"></span>MAKE IT YOURS</div><h1>Workspace <span class="gradient-text">settings.</span></h1><p class="welcome-copy">Configure integrations, project defaults, and the tools behind your workflow.</p></div><button class="primary-btn" id="pageApiBtn">'+icons.spark+'Configure integrations</button></div><section class="page-panel"><h2>Connections</h2><p>Manage the services that power your build and deployment workflow.</p><div class="settings-row"><div><strong>OpenAI API</strong><p>'+(apiKeyValue?'Key added in this demo session.':'Not configured. Add a key to preview the setup flow.')+'</p></div><button class="secondary-btn" id="settingsApiInline">Manage key</button></div><div class="settings-row"><div><strong>GitHub</strong><p>'+(githubConnected?'Repository import used in this demo.':'Connect an account to import repositories and sync updates.')+'</p></div><button class="secondary-btn" id="settingsGitInline">'+(githubConnected?'Import another repository':'Connect / import')+'</button></div><div class="settings-row"><div><strong>Default project visibility</strong><p>New projects currently start as private. Change visibility project by project.</p></div><span class="pill private">'+icons.lock+' Private</span></div><div class="settings-row"><div><strong>Data & privacy</strong><p>This standalone preview keeps created project data in page memory; refreshing clears it.</p></div><span class="pill draft">Local demo</span></div></section>';
+      $('pageApiBtn').addEventListener('click',openApiSettings); $('settingsApiInline').addEventListener('click',openApiSettings); $('settingsGitInline').addEventListener('click',openImportModal);
+    } else if(page==='deployments') {
+      const deployed=projects.filter(p=>p.deployed);
+      alt.innerHTML='<div class="welcome"><div><div class="eyebrow"><span class="eyebrow-dot"></span>SHIP IT</div><h1>Deployment <span class="gradient-text">control room.</span></h1><p class="welcome-copy">Track releases, inspect deployment status, and keep your launch links organized.</p></div><button class="secondary-btn" id="backProjectsBtn">← All projects</button></div><section class="page-panel"><h2>Recent deployments <span style="color:var(--muted);font-weight:500">('+deployed.length+')</span></h2><p>Deployment data in this preview is simulated. Connect a hosting provider in a production build to publish real sites.</p>'+(deployed.length?deployed.map(p=>'<div class="deploy-row"><div class="project-icon">'+icons.deploy+'</div><div class="deploy-copy"><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.deployUrl)+' · Demo address only</small></div><span class="pill deployed"><span class="mini-dot"></span>Simulated</span><button class="small-action" data-deploy-copy="'+escapeHtml(p.id)+'">Copy link</button></div>').join(''):'<div class="activity-empty">'+icons.deploy+'<div>No deployments yet. Open a project and select Deploy to create your first deployment record.</div></div>')+'</section>';
+      $('backProjectsBtn').addEventListener('click',()=>goPage('projects')); alt.querySelectorAll('[data-deploy-copy]').forEach(b=>b.addEventListener('click',()=>{const p=projects.find(x=>x.id===b.dataset.deployCopy);if(p)copyText(p.deployUrl);notify('Demo link copied');}));
+    } else if(page==='analytics') {
+      alt.innerHTML='<div class="welcome"><div><div class="eyebrow"><span class="eyebrow-dot"></span>YOUR BUILDER STATS</div><h1>Ideas into <span class="gradient-text">momentum.</span></h1><p class="welcome-copy">A quick look at your project activity. Analytics will get more useful as you ship.</p></div></div><section class="page-panel"><h2>Workspace overview</h2><p>Current stats are calculated from this page session. Live visits and performance metrics need a real deployment integration.</p><div class="analytics-grid"><div class="analytics-stat"><span>Projects created</span><strong>'+projects.length+'</strong></div><div class="analytics-stat"><span>Deployments</span><strong>'+projects.filter(p=>p.deployed).length+'</strong></div><div class="analytics-stat"><span>AI drafts</span><strong>'+projects.filter(p=>p.source==='ai').length+'</strong></div></div><div class="activity-empty" style="margin-top:16px">'+icons.spark+'<div>Traffic analytics, build performance, and usage graphs can be added when deployment and analytics providers are connected.</div></div></section>';
+    }
+  }
+  $('authLoginTab').addEventListener('click', () => setAuthMode('login'));
+  $('authSignupTab').addEventListener('click', () => setAuthMode('signup'));
+  $('authForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = $('authEmail').value.trim().toLowerCase();
+    const password = $('authPassword').value;
+    if (!email || !password) return;
+    if (authMode === 'signup' && password.length < 8) {
+      $('authPassword').setCustomValidity('Use at least 8 characters for this demo sign-up.');
+      $('authPassword').reportValidity();
+      return;
+    }
+    $('authPassword').setCustomValidity('');
+    const enteredName = $('authName').value.trim();
+    const name = authMode === 'signup' && enteredName ? enteredName : displayNameFromEmail(email);
+    showWorkspace({name, email});
+    notify(authMode === 'signup' ? 'Demo account session created' : 'Signed in to your demo workspace');
+  });
+  $('authPassword').addEventListener('input', () => $('authPassword').setCustomValidity(''));
+  $('authDemoBtn').addEventListener('click', () => {
+    showWorkspace({name: 'Demo Builder', email: 'demo@launchpad.local'});
+    notify('Opened a temporary demo session');
+  });
+  $('topCreateBtn').addEventListener('click',openCreateModal);
+  $('heroImportBtn').addEventListener('click',openImportModal);
+  $('heroAiBtn').addEventListener('click',openAiModal);
+  $('apiQuickBtn').addEventListener('click',openApiSettings);
+  $('searchInput').addEventListener('input',()=>{if(currentPage!=='projects')goPage('projects');else renderProjects();});
+  $('projectFilter').addEventListener('change',renderProjects);
+  $('gridViewBtn').addEventListener('click',()=>{viewMode='grid';$('gridViewBtn').classList.add('selected');$('listViewBtn').classList.remove('selected');renderProjects();});
+  $('listViewBtn').addEventListener('click',()=>{viewMode='list';$('listViewBtn').classList.add('selected');$('gridViewBtn').classList.remove('selected');renderProjects();});
+  document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>goPage(b.dataset.page)));
+  document.querySelectorAll('[data-open-settings="api"]').forEach(b=>b.addEventListener('click',openApiSettings));
+  $('mobileMenuBtn').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
+  $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('searchInput').focus();}});
+  $('notificationsBtn').addEventListener('click',()=>notify(activities.length ? 'You are all caught up.' : 'No new notifications yet.'));
+  $('helpBtn').addEventListener('click',()=>openModal(modalHeader('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.2-1.8 2.7M12 17h.01"/></svg>How Launchpad works', 'A quick guide to the workspace.')+'<div class="tips-list"><div class="tip"><div class="tip-number">01</div><div><strong>Create or generate</strong><p>Use New project for a blank workspace or Build with AI to describe an idea.</p></div></div><div class="tip"><div class="tip-number">02</div><div><strong>Import a repository</strong><p>Paste a GitHub repository URL. The prototype records the repo metadata but cannot download its source files.</p></div></div><div class="tip"><div class="tip-number">03</div><div><strong>Deploy and share</strong><p>Try the Deploy action to preview a deployment flow. Real hosting requires a provider integration.</p></div></div></div><div class="modal-actions" style="margin-top:20px"><button class="primary-btn" id="helpDoneBtn">Got it</button></div>'));
+  $('upgradeBtn').addEventListener('click',()=>notify('Capabilities preview: AI, GitHub, privacy, and deployments.'));
+  $('profileMenuBtn').addEventListener('click',signOut);
+  $('footerDocsBtn').addEventListener('click',()=>notify('Documentation links can be connected in the live app.'));
+  $('activityViewBtn').addEventListener('click',()=>notify(activities.length+' recent event'+(activities.length===1?'':'s')+' in this session.'));
+  $('footerDocsBtn').setAttribute('title','Documentation (demo)');
+  // Bind dynamically-created help dialog's confirmation via delegated click.
+  $('modalContent').addEventListener('click', e=>{ if(e.target && e.target.id==='helpDoneBtn') closeModal(); });
+  function installModalDelegation() {
+    const observer = new MutationObserver(()=>{const done=$('helpDoneBtn');if(done)done.onclick=closeModal;});
+    observer.observe($('modalContent'),{childList:true,subtree:true});
+  }
+  installModalDelegation();
+  setAuthMode('login');
+  renderProjects(); updateIntegrationStatus();
+})();
+</script>
+</body>
+</html>

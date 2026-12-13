@@ -1,0 +1,164 @@
+:root {
+	color-scheme: light;
+	font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+	color: #29233a;
+	background: #f0ebf8;
+	font-synthesis: none;
+	text-rendering: optimizeLegibility;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	min-height: 100vh;
+	margin: 0;
+	padding: 40px 20px;
+	display: grid;
+	place-items: center;
+	background-color: #f0ebf8;
+	background-image:
+		radial-gradient(ellipse at 12% 14%, rgb(190 112 164 / 15%), transparent 34%),
+		radial-gradient(ellipse at 88% 86%, rgb(113 88 179 / 17%), transparent 38%),
+		linear-gradient(135deg, #f8f3fa 0%, #ece7f6 100%);
+}
+
+body > span {
+	width: min(100%, 460px);
+	padding: clamp(30px, 7vw, 54px);
+	display: block;
+	border: 1px solid rgb(48 38 66 / 10%);
+	border-radius: 10px;
+	background: rgb(255 253 255 / 95%);
+	box-shadow: 0 24px 70px rgb(57 39 84 / 13%);
+	animation: arrive 500ms ease-out both;
+}
+
+h1 {
+	margin: 0 0 28px;
+	color: #442b68;
+	font-family: Georgia, "Times New Roman", serif;
+	font-size: clamp(2rem, 8vw, 2.65rem);
+	font-weight: 500;
+	line-height: 1.08;
+}
+
+p {
+	margin: -12px 0 28px;
+	color: #756a83;
+	font-size: 1rem;
+	line-height: 1.6;
+}
+
+label {
+	display: inline-block;
+	margin: 16px 0 8px;
+	color: #514064;
+	font-size: 0.88rem;
+	font-weight: 700;
+}
+
+input {
+	width: 100%;
+	min-height: 50px;
+	margin: 0 0 4px;
+	padding: 0 15px;
+	border: 1px solid #ddd4e8;
+	border-radius: 5px;
+	outline: none;
+	background: #fff;
+	color: #29233a;
+	font: inherit;
+	transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+input::placeholder {
+	color: #a49ab0;
+}
+
+input:focus {
+	border-color: #8054b5;
+	box-shadow: 0 0 0 3px rgb(128 84 181 / 15%);
+}
+
+a {
+	min-height: 48px;
+	margin-top: 12px;
+	padding: 14px 18px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid #8054b5;
+	border-radius: 5px;
+	color: #70489a;
+	font-size: 0.96rem;
+	font-weight: 700;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+a:hover {
+	transform: translateY(-1px);
+	background: #f2ebf8;
+}
+
+a:focus-visible {
+	outline: 3px solid rgb(128 84 181 / 35%);
+	outline-offset: 3px;
+}
+
+body > span > a:first-of-type {
+	width: 100%;
+	margin-top: 24px;
+	border-color: #69429a;
+	background: #69429a;
+	color: #fff;
+}
+
+body > span > a:first-of-type:hover {
+	background: #55337f;
+}
+
+h4 {
+	margin: 24px 0 8px;
+	color: #756a83;
+	font-size: 0.92rem;
+	font-weight: 500;
+	line-height: 1.55;
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@media (max-width: 480px) {
+	body {
+		padding: 22px 16px;
+	}
+
+	body > span {
+		padding: 30px 24px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		scroll-behavior: auto !important;
+		transition-duration: 0.01ms !important;
+	}
+}
